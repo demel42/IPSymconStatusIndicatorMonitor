@@ -1,0 +1,50 @@
+# Versions-Historie
+
+- 1.10 @ 04.12.2026 08:07
+  - Fix: Inaktivitäts-Alarm verglich Sekunden mit Minuten; dadurch ggfs. Fehlalarm kurz nach dem Blinken (bzw. immer bei "maximale Dauer von Inaktivität" = 0)
+  - Fix: bei der Erkennung von "blinkt" wurde die Anzahl der Zustandswechsel um eins falsch ermittelt
+  - Fix: Timer wird bei deaktivierter Instanz gestoppt bzw. beim Systemstart nicht gestartet
+  - Fix: fehlerhafte MQTT-Meldungen (kein JSON, unerwartetes Topic, ungültige Zeitangabe) werden abgefangen
+  - Neu: Panel "Modul-Aktivitäten" (Wechsel des Zustands, Alarm)
+  - Änderung: Versions-Historie aus dem README in CHANGELOG.md verschoben; README ergänzt
+  - update submodule CommonStubs
+    - MaskSecrets(), unmaskierte Ausgabe per Formular
+    - GetArrayElem() korrigiert
+    - GetOAuthState()/CheckOAuthState()/ClearOAuthState(), UnregisterOAuth(), Fix UnregisterHook()
+    - Submodul .style und GitHub-Action entfernt
+
+- 1.9 @ 11.05.2026 15:02
+  - Fix: Änderung von deprecated php code
+  - update submodule CommonStubs
+
+- 1.8 @ 03.01.2025 14:17
+  - update submodule CommonStubs
+
+- 1.7 @ 28.09.2024 17:33
+  - Verbesserung: mehr Debug bei der Verarbeitung der "States"
+  - update submodule CommonStubs
+
+- 1.6 @ 06.02.2024 09:46
+  - Verbesserung: Angleichung interner Bibliotheken anlässlich IPS 7
+  - update submodule CommonStubs
+
+- 1.5 @ 03.11.2023 11:06
+  - Neu: Ermittlung von Speicherbedarf und Laufzeit (aktuell und für 31 Tage) und Anzeige im Panel "Information"
+  - update submodule CommonStubs
+
+- 1.4 @ 06.07.2023 09:41
+  - Vorbereitung auf IPS 7 / PHP 8.2
+  - update submodule CommonStubs
+    - Absicherung bei Zugriff auf Objekte und Inhalte
+
+- 1.3 @ 14.05.2023 14:33
+  - "Instanz ist inaktiv" beachten
+
+- 1.2 @ 31.03.2023 15:14
+  - mehr Debug für den Ergebnisempfang
+
+- 1.1 @ 15.03.2023 10:17
+  - Fix: Fehler bei der Datenverarbeitung vor dem ersten Datenempfang
+
+- 1.0 @ 14.03.2023 11:09
+  - Initiale Version

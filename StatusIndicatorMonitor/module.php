@@ -62,7 +62,10 @@ class StatusIndicatorMonitor extends IPSModule
         parent::MessageSink($timestamp, $senderID, $message, $data);
 
         if ($message == IPS_KERNELMESSAGE && $data[0] == KR_READY) {
-            $this->SetUpdateInterval();
+            $module_disable = $this->ReadPropertyBoolean('module_disable');
+            if ($module_disable == false) {
+                $this->SetUpdateInterval();
+            }
         }
     }
 
@@ -110,6 +113,7 @@ class StatusIndicatorMonitor extends IPSModule
 
         $module_disable = $this->ReadPropertyBoolean('module_disable');
         if ($module_disable) {
+            $this->MaintainTimer('UpdateData', 0);
             $this->MaintainStatus(IS_INACTIVE);
             return;
         }
@@ -203,6 +207,8 @@ class StatusIndicatorMonitor extends IPSModule
         $formActions[] = $this->GetInformationFormAction();
         $formActions[] = $this->GetReferencesFormAction();
 
+        $formActions[] = $this->GetModuleActivityFormAction();
+
         return $formActions;
     }
 
@@ -266,9 +272,10 @@ class StatusIndicatorMonitor extends IPSModule
         $n_entries = count($entries);
         if ($n_entries) {
             $begin = $now - $observation_period;
-            $this->SendDebug(__FUNCTION__, 'now=' . $now . ', begin=' . $now . ', now=' . date('d.m.Y H:i:s', $begin), 0);
+            $this->SendDebug(__FUNCTION__, 'now=' . date('d.m.Y H:i:s', $now) . ', begin=' . date('d.m.Y H:i:s', $begin), 0);
+            // Zustandswechsel innerhalb des Beobachtungszeitraums zählen, ausgehend vom letzten (neuesten) Eintrag
             $last_state = $entries[$n_entries - 1]['state'];
-            $cur_state = $state;
+            $cur_state = $last_state;
             for ($i = $n_entries - 2; $i >= 0; $i--) {
                 $entry = $entries[$i];
                 $this->SendDebug(__FUNCTION__, 'entry #' . $i . ' timestamp=' . date('d.m.Y H:i:s', $entry['timestamp']) . ', state=' . $this->bool2str($entry['state']), 0);
@@ -283,6 +290,7 @@ class StatusIndicatorMonitor extends IPSModule
             if ($state_changes >= $changes_count) {
                 $state = self::$STATE_BLINK;
             } else {
+                // gewollt invertiert: Eingang "ON" (Lichtsensor dunkel) bedeutet Statusanzeige aus, "OFF" Statusanzeige an
                 $state = $last_state ? self::$STATE_OFF : self::$STATE_ON;
             }
         }
@@ -290,6 +298,32 @@ class StatusIndicatorMonitor extends IPSModule
         $s = GetValueFormattedEx($this->GetIDForIdent('State'), $state);
         $this->SendDebug(__FUNCTION__, 'state_changes=' . $state_changes . ', determined state=' . $state . ' (' . $s . ')', 0);
         return $state;
+    }
+
+    private function SaveStateAndAlarm(int $state, bool $alarm)
+    {
+        $state2text = [
+            self::$STATE_UNKNOWN => 'unknown',
+            self::$STATE_ON      => 'on',
+            self::$STATE_OFF     => 'off',
+            self::$STATE_BLINK   => 'blink',
+        ];
+
+        $old_state = $this->GetValue('State');
+        if ($old_state != $state) {
+            $this->AddModuleActivity('state ' . ($state2text[$old_state] ?? $old_state) . ' -> ' . ($state2text[$state] ?? $state));
+        }
+        $this->SetValue('State', $state);
+
+        $old_alarm = $this->GetValue('Alarm');
+        if ($old_alarm != $alarm) {
+            if ($alarm) {
+                $this->AddModuleActivity('alarm: no data for ' . $this->ReadPropertyInteger('inactivity_duration') . ' minutes');
+            } else {
+                $this->AddModuleActivity('alarm cleared');
+            }
+        }
+        $this->SetValue('Alarm', $alarm);
     }
 
     public function ReceiveData($data)
@@ -300,14 +334,25 @@ class StatusIndicatorMonitor extends IPSModule
         }
 
         $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
-        $buffer = json_decode($data, true);
+        $buffer = @json_decode($data, true);
+        if ($buffer == false || isset($buffer['Topic'], $buffer['Payload']) == false) {
+            $this->SendDebug(__FUNCTION__, 'malformed data, skip', 0);
+            return;
+        }
 
-        $topic = $buffer['Topic'];
-        $payload = json_decode($buffer['Payload'], true);
+        $topic = (string) $buffer['Topic'];
+        $payload = @json_decode((string) $buffer['Payload'], true);
+        if (is_array($payload) == false) {
+            $payload = [];
+        }
 
         $this->SendDebug(__FUNCTION__, 'topic=' . $topic . ', payload=' . print_r($payload, true), 0);
 
         $topicV = explode('/', $topic);
+        if (count($topicV) < 3) {
+            $this->SendDebug(__FUNCTION__, 'unexpected topic, skip', 0);
+            return;
+        }
         switch ($topic) {
             case 'tele/' . $topicV[1] . '/SENSOR':
                 $state_name = $this->ReadPropertyString('state_name');
@@ -321,6 +366,11 @@ class StatusIndicatorMonitor extends IPSModule
                     return;
                 }
                 $payload_time = $payload['Time'];
+                $payload_ts = strtotime((string) $payload_time);
+                if ($payload_ts === false) {
+                    $this->SendDebug(__FUNCTION__, 'invalid "Time" ' . $payload_time, 0);
+                    return;
+                }
 
                 if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM) == false) {
                     $this->SendDebug(__FUNCTION__, 'unable to lock sempahore ' . $this->SemaphoreID, 0);
@@ -333,14 +383,13 @@ class StatusIndicatorMonitor extends IPSModule
                 $t = microtime(true);
                 $ts = (int) floor($t);
                 $ms = (int) floor(($t - $ts) * 1000);
-                $payload_ts = strtotime($payload_time);
                 $delay = (int) floor(($t - $payload_ts) * 1000);
 
                 $this->SendDebug(__FUNCTION__, 'cur_ts=' . date('d.m.Y H:i:s', $ts) . '.' . $ms . ', payload_ts=' . date('d.m.Y H:i:s', $payload_ts) . ', delay=' . $delay . 'ms', 0);
 
                 $now = time();
                 $states = @json_decode($this->GetBuffer('States'), true);
-                if ($states == false) {
+                if ($states == false || isset($states['entries']) == false) {
                     $this->SendDebug(__FUNCTION__, 'no valid saved "States" (' . $this->GetBuffer('States') . ')', 0);
                     $states = [
                         'timestamp' => $now,
@@ -352,7 +401,7 @@ class StatusIndicatorMonitor extends IPSModule
                 $entries = $states['entries'];
                 $n_entries = count($entries);
                 $begin = $now - $max_age;
-                $this->SendDebug(__FUNCTION__, 'now=' . $now . ', begin=' . $now . ', now=' . date('d.m.Y H:i:s', $begin), 0);
+                $this->SendDebug(__FUNCTION__, 'now=' . date('d.m.Y H:i:s', $now) . ', begin=' . date('d.m.Y H:i:s', $begin), 0);
                 $new_entries = [];
                 for ($i = 0; $i < $n_entries; $i++) {
                     $entry = $entries[$i];
@@ -372,10 +421,8 @@ class StatusIndicatorMonitor extends IPSModule
                 $this->SetBuffer('States', json_encode($states));
 
                 $state = $this->DetermineState($new_entries);
-                $this->SetValue('State', $state);
-
                 $alarm = false;
-                $this->SetValue('Alarm', $alarm);
+                $this->SaveStateAndAlarm($state, $alarm);
 
                 IPS_SemaphoreLeave($this->SemaphoreID);
 
@@ -408,19 +455,19 @@ class StatusIndicatorMonitor extends IPSModule
         if ($states == false) {
             $this->SendDebug(__FUNCTION__, 'no valid saved "States" (' . $this->GetBuffer('States') . ')', 0);
         } else {
-            $this->SendDebug(__FUNCTION__, 'n_entries=' . count($states['entries']) . ', timestamp=' . date('d.m.Y H:i:s', $states['timestamp']), 0);
+            $this->SendDebug(__FUNCTION__, 'n_entries=' . count($states['entries'] ?? []) . ', timestamp=' . date('d.m.Y H:i:s', (int) ($states['timestamp'] ?? 0)), 0);
         }
-        $entries = isset($states['entries']) ? $states['entries'] : [];
+        $entries = $states['entries'] ?? [];
         $state = $this->DetermineState($entries);
-        $this->SetValue('State', $state);
 
-        if (isset($states['timestamp'])) {
-            $inactivity_duration = $this->ReadPropertyInteger('inactivity_duration');
-            $alarm = (time() - $states['timestamp']) > $inactivity_duration;
+        // Alarm, wenn seit "inactivity_duration" Minuten keine Daten kamen (0: keine Überwachung)
+        $inactivity_duration = $this->ReadPropertyInteger('inactivity_duration');
+        if (isset($states['timestamp']) && $inactivity_duration > 0) {
+            $alarm = (time() - $states['timestamp']) >= $inactivity_duration * 60;
         } else {
             $alarm = false;
         }
-        $this->SetValue('Alarm', $alarm);
+        $this->SaveStateAndAlarm($state, $alarm);
 
         IPS_SemaphoreLeave($this->SemaphoreID);
 

@@ -12,13 +12,17 @@
 4. [Funktionsreferenz](#4-funktionsreferenz)
 5. [Konfiguration](#5-konfiguration)
 6. [Anhang](#6-anhang)
-7. [Versions-Historie](#7-versions-historie)
 
 ## 1. Funktionsumfang
+
+Überwachung einer Status-LED (z. B. einer Heizung) mit Hilfe eines Lichtsensors, der an einem Tasmota-Gerät als Schalteingang angeschlossen ist.
+Aus den Schaltzuständen, die das Tasmota-Gerät per MQTT meldet, wird ermittelt, ob die LED aus ist, leuchtet oder blinkt.
+Bleiben die Meldungen länger aus, wird ein Alarm gesetzt.
 
 ## 2. Voraussetzungen
 
 - IP-Symcon ab Version 6.0
+- ein Tasmota-Gerät mit Lichtsensor als Schalteingang (z. B. `Switch1`), das über den MQTT-Server von IP-Symcon angebunden ist und bei jedem Wechsel `tele/<Topic>/SENSOR` mit `Time` und dem Schaltzustand sendet
 
 ## 3. Installation
 
@@ -29,6 +33,8 @@ Alternativ kann das Modul über [Module Control](https://www.symcon.de/service/d
 
 ### b. Einrichtung in IPS
 
+Instanz _StatusIndicatorMonitor_ anlegen; als übergeordnete Instanz wird ein MQTT-Server verwendet. In der Instanz das Topic des Tasmota-Geräts eintragen.
+
 ## 4. Funktionsreferenz
 
 ## 5. Konfiguration
@@ -37,22 +43,46 @@ Alternativ kann das Modul über [Module Control](https://www.symcon.de/service/d
 
 #### Properties
 
-| Eigenschaft               | Typ      | Standardwert | Beschreibung |
-| :------------------------ | :------  | :----------- | :----------- |
-|                           |          |              | |
+| Eigenschaft                            | Typ      | Standardwert | Beschreibung |
+| :------------------------------------- | :------  | :----------- | :----------- |
+| Instanz deaktivieren                   | boolean  | false        | Instanz temporär deaktivieren |
+|                                        |          |              | |
+| Topic                                  | string   |              | Topic des Tasmota-Geräts |
+|                                        |          |              | |
+| Beobachtungs-Zeitraum                  | integer  | 3            | Zeitraum in Sekunden, in dem die Zustandswechsel gezählt werden |
+| minimale Anzahl von Zustandsänderungen | integer  | 5            | ab dieser Anzahl von Wechseln im Beobachtungs-Zeitraum gilt die LED als blinkend |
+|                                        |          |              | |
+| maximale Dauer von Inaktivität         | integer  | 5            | Alarm, wenn so viele Minuten keine Meldung kam (0: keine Überwachung) |
+
+Nicht im Formular, ggfs. per `IPS_SetProperty()` zu setzen:
+
+| Eigenschaft | Typ     | Standardwert | Beschreibung |
+| :---------- | :------ | :----------- | :----------- |
+| state_name  | string  | Switch1      | Name des Schaltzustands in der Tasmota-Meldung |
+| max_age     | integer | 900          | Sekunden, wie lange empfangene Zustände aufbewahrt werden |
+
+Die Auswertung ist bewusst invertiert: Eingang `ON` (Lichtsensor dunkel) bedeutet „LED aus“, `OFF` bedeutet „LED an“.
+
+#### Variablen
+
+| Ident | Typ     | Beschreibung |
+| :---- | :------ | :----------- |
+| State | integer | Zustand der LED (unbekannt, an, aus, blinkt) |
+| Alarm | boolean | keine Meldung innerhalb der maximalen Dauer von Inaktivität |
 
 #### Aktionen
 
 | Bezeichnung                | Beschreibung |
 | :------------------------- | :----------- |
+| Experten-Bereich           | Variablenprofile neu installieren |
+| Information                | Informationen zum Modul |
+| Modul-Aktivitäten          | die letzten Ereignisse (Wechsel des Zustands, Alarm gesetzt/aufgehoben) |
 
 ### Variablenprofile
 
 Es werden folgende Variablenprofile angelegt:
-* Boolean<br>
 * Integer<br>
-* Float<br>
-* String<br>
+StatusIndicatorMonitor.State
 
 ## 6. Anhang
 
@@ -63,41 +93,3 @@ Es werden folgende Variablenprofile angelegt:
 - Nachrichten:
 
 ### Quellen
-
-## 7. Versions-Historie
-
-- 1.9 @ 11.05.2026 15:02
-  - Fix: Änderung von deprecated php code
-  - update submodule CommonStubs
-
-- 1.8 @ 03.01.2025 14:17
- - update submodule CommonStubs
-
-- 1.7 @ 28.09.2024 17:33
-  - Verbesserung: mehr Debug bei der Verarbeitung der "States"
-  - update submodule CommonStubs
-
-- 1.6 @ 06.02.2024 09:46
-  - Verbesserung: Angleichung interner Bibliotheken anlässlich IPS 7
-  - update submodule CommonStubs
-
-- 1.5 @ 03.11.2023 11:06
-  - Neu: Ermittlung von Speicherbedarf und Laufzeit (aktuell und für 31 Tage) und Anzeige im Panel "Information"
-  - update submodule CommonStubs
-
-- 1.4 @ 06.07.2023 09:41
-  - Vorbereitung auf IPS 7 / PHP 8.2
-  - update submodule CommonStubs
-    - Absicherung bei Zugriff auf Objekte und Inhalte
-
-- 1.3 @ 14.05.2023 14:33
-  - "Instanz ist inaktiv" beachten
-
-- 1.2 @ 31.03.2023 15:14
-  - mehr Debug für den Ergebnisempfang
-
-- 1.1 @ 15.03.2023 10:17
-  - Fix: Fehler bei der Datenverarbeitung vor dem ersten Datenempfang
-
-- 1.0 @ 14.03.2023 11:09
-  - Initiale Version
