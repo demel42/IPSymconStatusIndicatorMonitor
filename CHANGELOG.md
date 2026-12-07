@@ -1,5 +1,9 @@
 # Versions-Historie
 
+- 1.10.1 @ 07.12.2026 12:35
+  - interne Änderungen
+    - GitHub-Action (Style-Check) entfernt
+
 - 1.10 @ 04.12.2026 08:07
   - Fix: Inaktivitäts-Alarm verglich Sekunden mit Minuten; dadurch ggfs. Fehlalarm kurz nach dem Blinken (bzw. immer bei "maximale Dauer von Inaktivität" = 0)
   - Fix: bei der Erkennung von "blinkt" wurde die Anzahl der Zustandswechsel um eins falsch ermittelt
