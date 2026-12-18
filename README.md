@@ -1,4 +1,4 @@
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -21,7 +21,7 @@ Bleiben die Meldungen länger aus, wird ein Alarm gesetzt.
 
 ## 2. Voraussetzungen
 
-- IP-Symcon ab Version 6.0
+- IP-Symcon ab Version 8.0
 - ein Tasmota-Gerät mit Lichtsensor als Schalteingang (z. B. `Switch1`), das über den MQTT-Server von IP-Symcon angebunden ist und bei jedem Wechsel `tele/<Topic>/SENSOR` mit `Time` und dem Schaltzustand sendet
 
 ## 3. Installation
@@ -53,6 +53,13 @@ Instanz _StatusIndicatorMonitor_ anlegen; als übergeordnete Instanz wird ein MQ
 | minimale Anzahl von Zustandsänderungen | integer  | 5            | ab dieser Anzahl von Wechseln im Beobachtungs-Zeitraum gilt die LED als blinkend |
 |                                        |          |              | |
 | maximale Dauer von Inaktivität         | integer  | 5            | Alarm, wenn so viele Minuten keine Meldung kam (0: keine Überwachung) |
+|                                        |          |              | |
+| Darstellungen statt Variablenprofilen  | boolean  | _[1]_        | Darstellungen statt Variablenprofilen verwenden (ab Symcon 9.0) _[1]_ |
+
+_[1]_: Darstellungen statt Variablenprofilen<br>
+Die Variable _State_ erhält statt des Variablenprofils `StatusIndicatorMonitor.State` eine Darstellung (_Wertanzeige_ mit den Texten unbekannt/an/aus/blinkt), ebenso _Alarm_ (`~Alert`).
+Bei Darstellungen legt das Modul keine Variablenprofile an; vorhandene bleiben erhalten und lassen sich im Experten-Bereich mit „Nicht mehr benutzte Variablenprofile löschen“ entfernen (nur Profile, die keine Variable mehr verwendet; Verwendung z. B. in Skripten wird nicht geprüft).
+Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden Instanzen weiterhin Variablenprofile. Eine eigene Darstellung bzw. ein eigenes Profil an einer Variable hat Vorrang. Unter Symcon < 9.0 ist die Einstellung nicht sichtbar.
 
 Nicht im Formular, ggfs. per `IPS_SetProperty()` zu setzen:
 
@@ -74,8 +81,7 @@ Die Auswertung ist bewusst invertiert: Eingang `ON` (Lichtsensor dunkel) bedeute
 
 | Bezeichnung                | Beschreibung |
 | :------------------------- | :----------- |
-| Experten-Bereich           | Variablenprofile neu installieren |
-| Information                | Informationen zum Modul |
+| Experten-Bereich           | Variablenprofile erneut einrichten bzw. nicht mehr benutzte löschen, Modul-Informationen, Ressourcenverbrauch |
 | Modul-Aktivitäten          | die letzten Ereignisse (Wechsel des Zustands, Alarm gesetzt/aufgehoben) |
 
 ### Variablenprofile

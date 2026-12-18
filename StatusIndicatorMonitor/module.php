@@ -45,16 +45,28 @@ class StatusIndicatorMonitor extends IPSModule
 
         $this->RegisterPropertyInteger('inactivity_duration', 5);
 
+        $this->RegisterPresentationProperty();
+
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
 
         $this->SetBuffer('States', json_encode([]));
 
-        $this->InstallVarProfiles(false);
-
         $this->RegisterTimer('UpdateData', 0, 'IPS_RequestAction(' . $this->InstanceID . ', "UpdateData", "");');
 
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
+    }
+
+    public function Migrate($JSONData)
+    {
+        parent::Migrate($JSONData);
+
+        $data = $this->MigrateDecode($JSONData);
+        if ($data == false) {
+            return '';
+        }
+        $changed = $this->MigratePresentationProperty($data);
+        return $changed ? $this->MigrateEncode($data) : '';
     }
 
     public function MessageSink($timestamp, $senderID, $message, $data)
@@ -86,6 +98,11 @@ class StatusIndicatorMonitor extends IPSModule
     {
         parent::ApplyChanges();
 
+        // Variablenprofile nur ohne Darstellungen anlegen; vorhandene bleiben erhalten
+        if ($this->UsePresentation() == false) {
+            $this->InstallVarProfiles(false);
+        }
+
         $this->MaintainReferences();
 
         if ($this->CheckPrerequisites() != false) {
@@ -108,8 +125,8 @@ class StatusIndicatorMonitor extends IPSModule
 
         $vpos = 1;
 
-        $this->MaintainVariable('State', $this->Translate('State'), VARIABLETYPE_INTEGER, 'StatusIndicatorMonitor.State', $vpos++, true);
-        $this->MaintainVariable('Alarm', $this->Translate('Alarm'), VARIABLETYPE_BOOLEAN, '~Alert', $vpos++, true);
+        $this->CommonMaintainVariable('State', $this->Translate('State'), VARIABLETYPE_INTEGER, 'StatusIndicatorMonitor.State', $vpos++, true);
+        $this->CommonMaintainVariable('Alarm', $this->Translate('Alarm'), VARIABLETYPE_BOOLEAN, '~Alert', $vpos++, true);
 
         $module_disable = $this->ReadPropertyBoolean('module_disable');
         if ($module_disable) {
@@ -179,6 +196,8 @@ class StatusIndicatorMonitor extends IPSModule
             'caption' => 'Maximum duration of inactivity',
         ];
 
+        $formElements[] = $this->GetPresentationFormItem();
+
         return $formElements;
     }
 
@@ -189,7 +208,7 @@ class StatusIndicatorMonitor extends IPSModule
         if ($this->GetStatus() == self::$IS_UPDATEUNCOMPLETED) {
             $formActions[] = $this->GetCompleteUpdateFormAction();
 
-            $formActions[] = $this->GetInformationFormAction();
+            $formActions[] = $this->GetInformationFormItem();
             $formActions[] = $this->GetReferencesFormAction();
 
             return $formActions;
@@ -201,10 +220,10 @@ class StatusIndicatorMonitor extends IPSModule
             'expanded'  => false,
             'items'     => [
                 $this->GetInstallVarProfilesFormItem(),
+                $this->GetInformationFormItem(),
             ],
         ];
 
-        $formActions[] = $this->GetInformationFormAction();
         $formActions[] = $this->GetReferencesFormAction();
 
         $formActions[] = $this->GetModuleActivityFormAction();
