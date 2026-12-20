@@ -1,4 +1,4 @@
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.2+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -21,8 +21,10 @@ Bleiben die Meldungen länger aus, wird ein Alarm gesetzt.
 
 ## 2. Voraussetzungen
 
-- IP-Symcon ab Version 8.0
+- Symcon ab Version 8.2
 - ein Tasmota-Gerät mit Lichtsensor als Schalteingang (z. B. `Switch1`), das über den MQTT-Server von IP-Symcon angebunden ist und bei jedem Wechsel `tele/<Topic>/SENSOR` mit `Time` und dem Schaltzustand sendet
+
+Hinweis: Die Statusvariablen werden ausschließlich vom Modul beschrieben; ein `SetValue()` aus eigenen Skripten auf diese Variablen ist nicht möglich (ab Version 2.0).
 
 ## 3. Installation
 

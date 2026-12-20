@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/common.php';
 require_once __DIR__ . '/../libs/local.php';
 
-class StatusIndicatorMonitor extends IPSModule
+class StatusIndicatorMonitor extends IPSModuleStrict
 {
     use StatusIndicatorMonitor\StubsCommonLib;
     use StatusIndicatorMonitorLocalLib;
@@ -14,7 +14,7 @@ class StatusIndicatorMonitor extends IPSModule
 
     private $SemaphoreID;
 
-    public function __construct(string $InstanceID)
+    public function __construct(int $InstanceID)
     {
         parent::__construct($InstanceID);
 
@@ -27,11 +27,9 @@ class StatusIndicatorMonitor extends IPSModule
         $this->CommonDestruct();
     }
 
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
-
-        $this->ConnectParent('{C6D2AEB3-6E1F-4B2E-8E69-3A1A00246850}');
 
         $this->RegisterPropertyBoolean('module_disable', false);
 
@@ -57,7 +55,12 @@ class StatusIndicatorMonitor extends IPSModule
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
     }
 
-    public function Migrate($JSONData)
+    public function GetCompatibleParents(): string
+    {
+        return '{"type": "connect", "moduleIDs": ["{C6D2AEB3-6E1F-4B2E-8E69-3A1A00246850}"]}';
+    }
+
+    public function Migrate(string $JSONData): string
     {
         parent::Migrate($JSONData);
 
@@ -69,7 +72,7 @@ class StatusIndicatorMonitor extends IPSModule
         return $changed ? $this->MigrateEncode($data) : '';
     }
 
-    public function MessageSink($timestamp, $senderID, $message, $data)
+    public function MessageSink(int $timestamp, int $senderID, int $message, array $data): void
     {
         parent::MessageSink($timestamp, $senderID, $message, $data);
 
@@ -81,7 +84,7 @@ class StatusIndicatorMonitor extends IPSModule
         }
     }
 
-    private function CheckModuleConfiguration()
+    private function CheckModuleConfiguration(): array
     {
         $r = [];
 
@@ -94,7 +97,7 @@ class StatusIndicatorMonitor extends IPSModule
         return $r;
     }
 
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         parent::ApplyChanges();
 
@@ -136,8 +139,6 @@ class StatusIndicatorMonitor extends IPSModule
         }
 
         $this->MaintainStatus(IS_ACTIVE);
-
-        $this->ConnectParent('{C6D2AEB3-6E1F-4B2E-8E69-3A1A00246850}');
 
         $topic = $this->ReadPropertyString('topic');
         $this->SetReceiveDataFilter('.*' . $topic . '.*');
@@ -245,7 +246,7 @@ class StatusIndicatorMonitor extends IPSModule
         return $r;
     }
 
-    public function RequestAction($ident, $value)
+    public function RequestAction(string $ident, mixed $value): void
     {
         if ($this->LocalRequestAction($ident, $value)) {
             return;
@@ -272,7 +273,7 @@ class StatusIndicatorMonitor extends IPSModule
         }
     }
 
-    private function SetUpdateInterval(?int $sec = null)
+    private function SetUpdateInterval(?int $sec = null): void
     {
         if (is_null($sec)) {
             $sec = $this->ReadPropertyInteger('inactivity_duration') * 60;
@@ -319,7 +320,7 @@ class StatusIndicatorMonitor extends IPSModule
         return $state;
     }
 
-    private function SaveStateAndAlarm(int $state, bool $alarm)
+    private function SaveStateAndAlarm(int $state, bool $alarm): void
     {
         $state2text = [
             self::$STATE_UNKNOWN => 'unknown',
@@ -345,18 +346,18 @@ class StatusIndicatorMonitor extends IPSModule
         $this->SetValue('Alarm', $alarm);
     }
 
-    public function ReceiveData($data)
+    public function ReceiveData(string $data): string
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
-            return;
+            return '';
         }
 
         $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
-        $buffer = @json_decode($data, true);
+        $buffer = $this->DataFlowDecode($data);
         if ($buffer == false || isset($buffer['Topic'], $buffer['Payload']) == false) {
             $this->SendDebug(__FUNCTION__, 'malformed data, skip', 0);
-            return;
+            return '';
         }
 
         $topic = (string) $buffer['Topic'];
@@ -370,30 +371,30 @@ class StatusIndicatorMonitor extends IPSModule
         $topicV = explode('/', $topic);
         if (count($topicV) < 3) {
             $this->SendDebug(__FUNCTION__, 'unexpected topic, skip', 0);
-            return;
+            return '';
         }
         switch ($topic) {
             case 'tele/' . $topicV[1] . '/SENSOR':
                 $state_name = $this->ReadPropertyString('state_name');
                 if (isset($payload[$state_name]) == false) {
                     $this->SendDebug(__FUNCTION__, 'item "' . $state_name . '" missing', 0);
-                    return;
+                    return '';
                 }
                 $payload_state = $payload[$state_name];
                 if (isset($payload['Time']) == false) {
                     $this->SendDebug(__FUNCTION__, 'item "Time" missing', 0);
-                    return;
+                    return '';
                 }
                 $payload_time = $payload['Time'];
                 $payload_ts = strtotime((string) $payload_time);
                 if ($payload_ts === false) {
                     $this->SendDebug(__FUNCTION__, 'invalid "Time" ' . $payload_time, 0);
-                    return;
+                    return '';
                 }
 
                 if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM) == false) {
                     $this->SendDebug(__FUNCTION__, 'unable to lock sempahore ' . $this->SemaphoreID, 0);
-                    return;
+                    return '';
                 }
 
                 $max_age = $this->ReadPropertyInteger('max_age');
@@ -456,9 +457,11 @@ class StatusIndicatorMonitor extends IPSModule
             case 'tele/' . $topicV[1] . '/STATE':
                 break;
         }
+
+        return '';
     }
 
-    private function UpdateData()
+    private function UpdateData(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
