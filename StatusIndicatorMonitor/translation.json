@@ -3,7 +3,7 @@
 		"de": {
 			"Monitor status indicator": "Statusanzeige überwachen",
 
-			"__function__": "CheckConfiguration",
+			"__function: CheckConfiguration__": "",
 			"Topic is required": "Topic muss angegeben sein",
 
 			"__properties__": "",

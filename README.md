@@ -79,11 +79,13 @@ Die Auswertung ist bewusst invertiert: Eingang `ON` (Lichtsensor dunkel) bedeute
 | State | integer | Zustand der LED (unbekannt, an, aus, blinkt) |
 | Alarm | boolean | keine Meldung innerhalb der maximalen Dauer von Inaktivität |
 
+Im Panel _Protokollierung und Debug_ stehen die Schaltflächen _Modul-Informationen_ und _Ressourcenverbrauch_.
+
 #### Aktionen
 
 | Bezeichnung                | Beschreibung |
 | :------------------------- | :----------- |
-| Experten-Bereich           | Variablenprofile erneut einrichten bzw. nicht mehr benutzte löschen, Modul-Informationen, Ressourcenverbrauch |
+| Experten-Bereich           | Variablenprofile erneut einrichten bzw. nicht mehr benutzte löschen |
 | Modul-Aktivitäten          | die letzten Ereignisse (Wechsel des Zustands, Alarm gesetzt/aufgehoben) |
 
 ### Variablenprofile

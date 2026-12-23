@@ -1,7 +1,7 @@
 {
 	"translations": {
 		"de": {
-			"__variableprofile__": "StatusIndicatorMonitor.State",
+			"__variableprofile: StatusIndicatorMonitor.State__": "",
 			"unknown": "unbekannt",
 			"on": "an",
 			"off": "aus",
